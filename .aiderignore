@@ -1,0 +1,14 @@
+# Aider ignore (large/generated/sensitive)
+.env
+.env.*
+node_modules/
+dist/
+build/
+coverage/
+*.log
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+docs/prompts/*.json
+docs/prompts/*.history*
+.aider.tags.cache*
