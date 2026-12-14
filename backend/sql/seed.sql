@@ -1,4 +1,4 @@
--- Seed data for local development/testing (run after schema.sql)
+-- Seed data for local development/testing (run after knex migrations: npm run migrate:latest)
 -- Password hashes are placeholders; generate real bcrypt hashes via register endpoint or a script.
 
 INSERT INTO users (name, email, password_hash, role) VALUES

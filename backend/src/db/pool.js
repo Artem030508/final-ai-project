@@ -2,7 +2,6 @@ import 'dotenv/config';
 import Database from 'better-sqlite3';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import fs from 'fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -11,20 +10,8 @@ export const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-// Ensure schema
-const schemaPath = path.join(__dirname, '../../sql/schema_sqlite.sql');
-if (fs.existsSync(schemaPath)) {
-  try { db.exec(fs.readFileSync(schemaPath, 'utf8')); } catch {}
-}
-
-// Migration: boxes.image_url for existing SQLite databases + backfill placeholders.
-try {
-  const cols = db.prepare("PRAGMA table_info(boxes)").all();
-  if (!cols.some((c) => c.name === 'image_url')) {
-    db.exec('ALTER TABLE boxes ADD COLUMN image_url TEXT');
-  }
-  db.exec("UPDATE boxes SET image_url = 'https://picsum.photos/seed/box-' || id || '/800/500' WHERE image_url IS NULL OR image_url = ''");
-} catch {}
+// Schema is managed by knex migrations (backend/migrations), applied at
+// server startup in src/server.js — pool.js no longer executes schema SQL.
 
 
 export const pool = {

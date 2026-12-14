@@ -65,9 +65,10 @@ Copy-Item .env.example .env
 ```sql
 CREATE DATABASE autoservice CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
-Примените:
-- `backend/sql/schema.sql`
-- `backend/sql/seed.sql` (опционально; seed содержит placeholder-хэши паролей — для реального входа создавайте пользователей через `/api/auth/register` или замените bcrypt-хэши)
+Схема БД управляется knex-миграциями (`backend/migrations/`): 1-я создаёт исходные таблицы (users, refresh_tokens, services, boxes, bookings), 2-я — журнал смен статуса `booking_status_history`. Миграции применяются автоматически при старте backend (`migrate.latest` в `src/server.js`) или вручную: `npm run migrate:latest` / `npm run migrate:rollback`. Для MySQL сначала создайте базу (см. выше) и задайте `DB_CLIENT=mysql2` в `.env`.
+
+Примените seed (опционально):
+- `backend/sql/seed.sql` (seed содержит placeholder-хэши паролей — для реального входа создавайте пользователей через `/api/auth/register` или замените bcrypt-хэши)
 
 ### 3) Backend
 ```powershell
