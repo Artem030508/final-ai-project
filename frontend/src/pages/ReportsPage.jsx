@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { api } from '../api.js';
+import { api, apiDownload } from '../api.js';
 
 export function ReportsPage() {
   const [dateFrom, setDateFrom] = useState('2026-01-01');
@@ -12,9 +12,11 @@ export function ReportsPage() {
     try { setRows(await api(`/reports/boxes-load?dateFrom=${dateFrom}&dateTo=${dateTo}`)); }
     catch(e){ setError(e.message); }
   }
-  function exportCsv(){
-    const base = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
-    window.open(`${base}/reports/boxes-load/export.csv?dateFrom=${dateFrom}&dateTo=${dateTo}`, '_blank');
+  async function exportCsv(){
+    setError('');
+    try {
+      await apiDownload(`/reports/boxes-load/export.csv?dateFrom=${dateFrom}&dateTo=${dateTo}`, 'boxes-load.csv');
+    } catch (e) { setError(e.message); }
   }
 
   return <div className="card"><h2>Отчёт: загрузка боксов (SQL aggregation)</h2>
