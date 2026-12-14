@@ -13,25 +13,53 @@ db.pragma('foreign_keys = ON');
 // Schema is managed by knex migrations (backend/migrations), applied at
 // server startup in src/server.js — pool.js no longer executes schema SQL.
 
+// All code shares ONE better-sqlite3 connection, so transactions must be
+// serialized: a second BEGIN IMMEDIATE while one is open would error (and a
+// stray ROLLBACK would roll back the other request's transaction). This
+// mutex makes concurrent booking requests queue up, so overlap checks see
+// already-committed bookings and correctly return 409 instead of 500.
+let txTail = Promise.resolve();
+function acquireTxLock() {
+  let release;
+  const acquired = new Promise((r) => { release = r; });
+  const waitFor = txTail;
+  txTail = waitFor.then(() => acquired);
+  return { waitFor, release };
+}
+
 
 export const pool = {
   async getConnection() {
     return {
       inTx: false,
-      async beginTransaction() { 
-        if (this.inTx) { this.inTx = true; return; }
-        db.exec('BEGIN IMMEDIATE'); 
-        this.inTx = true; 
+      _releaseTx: null,
+      async beginTransaction() {
+        if (this.inTx) return;
+        const { waitFor, release } = acquireTxLock();
+        this._releaseTx = release;
+        await waitFor;
+        try {
+          db.exec('BEGIN IMMEDIATE');
+          this.inTx = true;
+        } catch (e) {
+          const r = this._releaseTx; this._releaseTx = null; r?.();
+          throw e;
+        }
       },
-      async commit() { 
-        if (!this.inTx) return; 
-        try { db.exec('COMMIT'); } catch (e) { this.inTx = false; throw e; }
-        this.inTx = false; 
+      async commit() {
+        if (!this.inTx) return;
+        try { db.exec('COMMIT'); }
+        catch (e) { try { db.exec('ROLLBACK'); } catch {} throw e; }
+        finally {
+          this.inTx = false;
+          const r = this._releaseTx; this._releaseTx = null; r?.();
+        }
       },
-      async rollback() { 
-        if (!this.inTx) return; 
-        try { db.exec('ROLLBACK'); } catch {} 
-        this.inTx = false; 
+      async rollback() {
+        if (!this.inTx) return;
+        try { db.exec('ROLLBACK'); } catch {}
+        this.inTx = false;
+        const r = this._releaseTx; this._releaseTx = null; r?.();
       },
       async execute(sql, params = []) {
         const p = Array.isArray(params) ? params.map(v => (v instanceof Date ? v.toISOString().replace('T',' ').slice(0,19) : v)) : [];
@@ -48,7 +76,13 @@ export const pool = {
           }
         } catch (e) { throw e; }
       },
-      release() { this.inTx = false; }
+      release() {
+        if (this.inTx) {
+          try { db.exec('ROLLBACK'); } catch {}
+          this.inTx = false;
+        }
+        const r = this._releaseTx; this._releaseTx = null; r?.();
+      }
     };
   },
   async execute(sql, params = []) {

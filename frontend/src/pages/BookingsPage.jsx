@@ -13,13 +13,16 @@ export function BookingsPage() {
   const [boxes, setBoxes] = useState([]);
   const [services, setServices] = useState([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ boxId:'', serviceId:'', carInfo:'', startAt:'', notes:'' });
 
   async function load() {
+    setLoading(true);
     try {
       const [b, bxRes, sv] = await Promise.all([api('/bookings'), api('/boxes?limit=100'), api('/services')]);
       setRows(b); setBoxes(Array.isArray(bxRes) ? bxRes : (bxRes.data || [])); setServices(sv);
     } catch (e) { setError(e.message); }
+    finally { setLoading(false); }
   }
   useEffect(()=>{ load(); }, []);
 
@@ -45,6 +48,7 @@ export function BookingsPage() {
       {error && <p className="error">{error}</p>}
     </div>
     <div className="card"><h2>Записи</h2>
+      {loading ? <p className="muted">Загрузка…</p> : rows.length === 0 ? <p className="muted">Записей пока нет.</p> : (
       <table><thead><tr><th>ID</th>{isStaff && <th>Клиент</th>}<th>Бокс</th><th>Услуга</th><th>Авто</th><th>Время</th><th>Статус</th><th>Действия</th></tr></thead>
       <tbody>{rows.map(r=> <tr key={r.id}>
         <td>{r.id}</td>{isStaff && <td>{r.user_name}<div className="muted">{r.user_email}</div></td>}
@@ -52,7 +56,7 @@ export function BookingsPage() {
         <td>{String(r.start_at).replace('T',' ').slice(0,16)}<br/>— {String(r.end_at).replace('T',' ').slice(0,16)}</td>
         <td>{r.status}</td>
         <td>{(isStaff ? transitions[r.status] : (r.status!=='cancelled'&&r.status!=='completed'?['cancelled']:[])).map(s=> <button key={s} className="secondary" onClick={()=>setStatus(r.id,s)} style={{marginRight:6, marginBottom:6}}>{s}</button>)}</td>
-      </tr>)}</tbody></table>
+      </tr>)}</tbody></table>)}
     </div>
   </div>;
 }

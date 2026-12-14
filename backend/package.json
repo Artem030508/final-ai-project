@@ -9,6 +9,7 @@
     "migrate:latest": "knex migrate:latest",
     "migrate:rollback": "knex migrate:rollback",
     "migrate:status": "knex migrate:status",
+    "seed": "node scripts/seed.mjs",
     "check": "node --check src/server.js",
     "check:all": "node --check src/server.js && node --check src/app.js && node --check src/services/authService.js && node --check src/services/bookingService.js && node --check src/controllers/bookingController.js && node --check src/routes/users.js",
     "test": "node --test"

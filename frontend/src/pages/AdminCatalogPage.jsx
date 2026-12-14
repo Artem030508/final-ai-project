@@ -6,8 +6,9 @@ export function AdminServicesPage() {
   const { user } = useAuth();
   const [services, setServices] = useState([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ name:'', description:'', durationMin:'', price:'' });
-  async function load(){ try { setServices(await api('/services')); } catch(e){ setError(e.message); } }
+  async function load(){ setLoading(true); try { setServices(await api('/services')); } catch(e){ setError(e.message); } finally { setLoading(false); } }
   useEffect(()=>{ load(); }, []);
   async function create(e){ e.preventDefault(); setError(''); try { await api('/services',{method:'POST',body:JSON.stringify({...form,durationMin:Number(form.durationMin),price:Number(form.price||0)})}); setForm({name:'',description:'',durationMin:'',price:''}); load(); } catch(e){ setError(e.message); } }
   async function toggle(id, cur){ try { await api(`/services/${id}`,{method:'PATCH',body:JSON.stringify({isActive: cur?0:1})}); load(); } catch(e){ setError(e.message); } }
@@ -21,8 +22,9 @@ export function AdminServicesPage() {
         <div style={{alignSelf:'end'}}><button>Добавить</button></div>
       </form>}
       {error && <p className="error">{error}</p>}
+      {loading ? <p className="muted">Загрузка…</p> : services.length === 0 ? <p className="muted">Услуги не найдены.</p> : (
       <table><thead><tr><th>Название</th><th>Длительность</th><th>Цена</th><th>Активна</th><th></th></tr></thead>
-      <tbody>{services.map(s=><tr key={s.id}><td>{s.name}</td><td>{s.duration_min}</td><td>{s.price}</td><td>{s.is_active?'да':'нет'}</td><td>{(user.role==='admin'||user.role==='moderator')&&<button className="secondary" onClick={()=>toggle(s.id,s.is_active)}>{s.is_active?'Выключить':'Включить'}</button>}</td></tr>)}</tbody></table>
+      <tbody>{services.map(s=><tr key={s.id}><td>{s.name}</td><td>{s.duration_min}</td><td>{s.price}</td><td>{s.is_active?'да':'нет'}</td><td>{(user.role==='admin'||user.role==='moderator')&&<button className="secondary" onClick={()=>toggle(s.id,s.is_active)}>{s.is_active?'Выключить':'Включить'}</button>}</td></tr>)}</tbody></table>)}
     </div>
   </div>;
 }
@@ -31,6 +33,7 @@ export function AdminBoxesPage() {
   const { user } = useAuth();
   const [boxes, setBoxes] = useState([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [searchInput, setSearchInput] = useState('');
   const [q, setQ] = useState('');
   const [isActive, setIsActive] = useState(''); // '', '1', '0'
@@ -47,7 +50,7 @@ export function AdminBoxesPage() {
   }, [searchInput]);
 
   async function load(targetPage = page) {
-    setError('');
+    setError(''); setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(targetPage), limit: String(limit) });
       if (q) params.set('q', q);
@@ -58,6 +61,7 @@ export function AdminBoxesPage() {
       setTotalPages(res.totalPages ?? 1);
       if (res.page && res.page !== targetPage) setPage(res.page);
     } catch (e) { setError(e.message); }
+    finally { setLoading(false); }
   }
   useEffect(() => { load(); }, [page, q, isActive, limit]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -116,7 +120,7 @@ export function AdminBoxesPage() {
       {error && <p className="error">{error}</p>}
       <p className="muted">Всего боксов: {total} • Страница {page} из {totalPages}</p>
 
-      {boxes.length === 0 ? <p className="muted">Боксы не найдены.</p> : (
+      {loading ? <p className="muted">Загрузка…</p> : boxes.length === 0 ? <p className="muted">Боксы не найдены.</p> : (
         <div className="boxes-grid">
           {boxes.map(b => (
             <article className="box-card" key={b.id}>

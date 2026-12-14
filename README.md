@@ -67,15 +67,28 @@ CREATE DATABASE autoservice CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 Схема БД управляется knex-миграциями (`backend/migrations/`): 1-я создаёт исходные таблицы (users, refresh_tokens, services, boxes, bookings), 2-я — журнал смен статуса `booking_status_history`. Миграции применяются автоматически при старте backend (`migrate.latest` в `src/server.js`) или вручную: `npm run migrate:latest` / `npm run migrate:rollback`. Для MySQL сначала создайте базу (см. выше) и задайте `DB_CLIENT=mysql2` в `.env`.
 
-Примените seed (опционально):
-- `backend/sql/seed.sql` (seed содержит placeholder-хэши паролей — для реального входа создавайте пользователей через `/api/auth/register` или замените bcrypt-хэши)
+Демо-данные одной командой (из каталога `backend/`):
+
+```powershell
+npm run seed
+```
+
+Скрипт сам применяет миграции и идемпотентно заполняет БД: по одному рабочему пользователю каждой роли, 24 бокса, 4 услуги и 36 записей (авто `SEED-001`…`SEED-036`, разные статусы). Повторный запуск не дублирует данные.
+
+| Роль | Email | Пароль |
+|---|---|---|
+| admin | `admin@autoservice.local` | `Admin123!` |
+| moderator | `moderator@autoservice.local` | `Moderator123!` |
+| user | `user@autoservice.local` | `User123!` |
+
+Файл `backend/sql/seed.sql` остаётся как необязательный ручной вариант для MySQL (содержит placeholder-хэши паролей).
 
 ### 3) Backend
 ```powershell
 cd backend
 npm install
 npm run check:all   # синтакс-проверка ключевых файлов
-npm test            # unit test state machine (node --test)
+npm test            # 27 тестов: unit (state machine) + интеграционные API (права/IDOR, JWT refresh/logout, переходы 409, длительность услуги, конкурентное бронирование) на временной БД
 npm run dev
 ```
 API: `http://localhost:4000/api/health`
@@ -89,11 +102,13 @@ npm run dev
 UI: `http://localhost:5173` (Vite). API URL задаётся через `VITE_API_URL` (см. `.env.example`).
 
 ### 5) Проверка защиты от race condition (после seed/данных)
+Скрипт работает через реальный API: логинится сид-пользователем, берёт первый бокс/услугу и отправляет 10 параллельных `POST /api/bookings` на один слот через `Promise.all`:
 ```powershell
 cd backend
-node scripts/race-booking-check.mjs <boxId> <serviceId> <userId>
+npm run seed   # если БД пустая
+node scripts/race-booking-check.mjs   # опционально: node scripts/race-booking-check.mjs "2028-01-01 09:00:00"
 ```
-Ожидание: 1 успешная вставка, остальные `409 BOOKING_CONFLICT`.
+Ожидание: ровно 1 успешное создание (`201`, код выхода 0), остальные `409 BOOKING_CONFLICT`. Скрипт обращается к API напрямую (без копирования логики бронирования в БД) — проверяется именно приложение.
 
 ## API (реализовано в каркасе)
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`

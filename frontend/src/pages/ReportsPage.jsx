@@ -6,11 +6,14 @@ export function ReportsPage() {
   const [dateTo, setDateTo] = useState('2026-12-31');
   const [rows, setRows] = useState([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   async function load() {
-    setError('');
-    try { setRows(await api(`/reports/boxes-load?dateFrom=${dateFrom}&dateTo=${dateTo}`)); }
+    setError(''); setLoading(true);
+    try { setRows(await api(`/reports/boxes-load?dateFrom=${dateFrom}&dateTo=${dateTo}`)); setLoaded(true); }
     catch(e){ setError(e.message); }
+    finally { setLoading(false); }
   }
   async function exportCsv(){
     setError('');
@@ -26,7 +29,8 @@ export function ReportsPage() {
       <div style={{alignSelf:'end'}}><button onClick={load}>Загрузить</button> <button className="secondary" onClick={exportCsv}>CSV</button></div>
     </div>
     {error && <p className="error">{error}</p>}
+    {loading ? <p className="muted">Загрузка…</p> : !loaded ? <p className="muted">Нажмите «Загрузить», чтобы построить отчёт.</p> : rows.length === 0 ? <p className="muted">За выбранный период записей нет.</p> : (
     <table><thead><tr><th>Бокс</th><th>Всего</th><th>Отменено</th><th>Завершено</th></tr></thead>
-    <tbody>{rows.map(r=> <tr key={r.id}><td>{r.name}</td><td>{r.total_bookings}</td><td>{r.cancelled_bookings}</td><td>{r.completed_bookings ?? '-'}</td></tr>)}</tbody></table>
+    <tbody>{rows.map(r=> <tr key={r.id}><td>{r.name}</td><td>{r.total_bookings}</td><td>{r.cancelled_bookings}</td><td>{r.completed_bookings ?? '-'}</td></tr>)}</tbody></table>)}
   </div>;
 }

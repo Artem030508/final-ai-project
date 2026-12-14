@@ -11,6 +11,7 @@ backend/.env
 frontend/.env
 
 # Local databases (runtime state, may contain password hashes)
+backend/autoservice.db*
 *.db
 *.db-shm
 *.db-wal
