@@ -3,6 +3,9 @@ import { HttpError } from '../middleware/errors.js';
 import { canTransition } from '../services/statusMachine.js';
 import { createBookingSafe } from '../services/bookingService.js';
 import { validateBookingCreate } from '../services/validators.js';
+import { parseId } from '../services/validate.js';
+
+const STATUSES = ['created', 'confirmed', 'in_progress', 'completed', 'cancelled'];
 
 export async function listBookings(req, res) {
   const isStaff = ['admin', 'moderator'].includes(req.user.role);
@@ -14,10 +17,13 @@ export async function listBookings(req, res) {
     params.push(req.user.id);
   } else if (req.query.userId) {
     where += ' AND b.user_id = ?';
-    params.push(req.query.userId);
+    params.push(parseId(req.query.userId, 'userId'));
   }
-  if (req.query.boxId) { where += ' AND b.box_id = ?'; params.push(req.query.boxId); }
-  if (req.query.status) { where += ' AND b.status = ?'; params.push(req.query.status); }
+  if (req.query.boxId) { where += ' AND b.box_id = ?'; params.push(parseId(req.query.boxId, 'boxId')); }
+  if (req.query.status) {
+    if (!STATUSES.includes(req.query.status)) throw new HttpError(400, 'Invalid status filter');
+    where += ' AND b.status = ?'; params.push(req.query.status);
+  }
   if (req.query.dateFrom) { where += ' AND b.start_at >= ?'; params.push(req.query.dateFrom); }
   if (req.query.dateTo) { where += ' AND b.start_at < ?'; params.push(req.query.dateTo); }
 
@@ -37,7 +43,7 @@ export async function listBookings(req, res) {
 
 export async function getBooking(req, res) {
   const isStaff = ['admin', 'moderator'].includes(req.user.role);
-  const params = [req.params.id];
+  const params = [parseId(req.params.id, 'id')];
   let ownerScope = '';
   // IDOR protection: user can only read their own booking.
   if (!isStaff) { ownerScope = ' AND b.user_id = ?'; params.push(req.user.id); }
@@ -64,7 +70,6 @@ export async function createBooking(req, res) {
     serviceId: req.body.serviceId,
     carInfo: req.body.carInfo,
     startAt: req.body.startAt,
-    endAt: req.body.endAt,
     notes: req.body.notes,
   });
   res.status(201).json(result);

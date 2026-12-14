@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { HttpError, asyncHandler } from '../middleware/errors.js';
 import { authenticate, authorize } from '../middleware/auth.js';
+import { validateBoxCreate, validateBoxPatch } from '../services/validators.js';
+import { parseId } from '../services/validate.js';
 
 export const boxRouter = Router();
 
@@ -18,6 +20,10 @@ function parseIsActiveFilter(value) {
   if (['1', 'true', 'active'].includes(v)) return 1;
   if (['0', 'false', 'inactive'].includes(v)) return 0;
   throw new HttpError(400, 'isActive must be 1/active or 0/inactive');
+}
+
+function escapeLike(value) {
+  return String(value).replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 function normalizeImageUrl(value) {
@@ -46,8 +52,8 @@ boxRouter.get('/', authenticate, asyncHandler(async (req, res) => {
   const conditions = [];
   const params = [];
   if (q) {
-    conditions.push('name LIKE ?');
-    params.push(`%${q}%`);
+    conditions.push("name LIKE ? ESCAPE '\\'");
+    params.push(`%${escapeLike(q)}%`);
   }
   if (activeFilter !== null) {
     conditions.push('is_active = ?');
@@ -73,27 +79,31 @@ boxRouter.get('/', authenticate, asyncHandler(async (req, res) => {
 }));
 
 boxRouter.post('/', authenticate, authorize('admin', 'moderator'), asyncHandler(async (req, res) => {
-  const { name, description } = req.body;
-  if (!name || !String(name).trim()) throw new HttpError(400, 'name is required');
+  const { name, description } = validateBoxCreate(req.body);
   const imageUrl = normalizeImageUrl(req.body.imageUrl ?? req.body.image_url) ?? null;
   const [result] = await pool.execute(
     'INSERT INTO boxes (name, description, image_url) VALUES (?, ?, ?)',
-    [String(name).trim(), description || null, imageUrl],
+    [name, description, imageUrl],
   );
   res.status(201).json({ id: result.insertId });
 }));
 
 boxRouter.patch('/:id', authenticate, authorize('admin', 'moderator'), asyncHandler(async (req, res) => {
-  const id = parsePositiveInt(req.params.id, 0, 'id');
+  const id = parseId(req.params.id, 'id');
+  const patch = validateBoxPatch(req.body);
   const [rows] = await pool.execute('SELECT * FROM boxes WHERE id = ?', [id]);
   if (!rows.length) throw new HttpError(404, 'Box not found');
   const cur = rows[0];
-  const name = req.body.name ?? cur.name;
-  const description = req.body.description ?? cur.description;
+  const name = patch.name ?? cur.name;
+  const description = patch.description !== undefined ? patch.description : cur.description;
   const imageUrlInput = normalizeImageUrl(req.body.imageUrl ?? req.body.image_url);
+  if (req.body.imageUrl !== undefined || req.body.image_url !== undefined) {
+    if (typeof (req.body.imageUrl ?? req.body.image_url) !== 'string' && (req.body.imageUrl ?? req.body.image_url) !== null) {
+      throw new HttpError(400, 'imageUrl must be a string');
+    }
+  }
   const imageUrl = imageUrlInput === undefined ? (cur.image_url ?? null) : imageUrlInput;
-  const isActiveRaw = req.body.isActive ?? cur.is_active;
-  const isActive = (isActiveRaw === false || isActiveRaw === 0 || isActiveRaw === '0') ? 0 : 1;
+  const isActive = patch.isActive !== undefined ? patch.isActive : (cur.is_active ? 1 : 0);
   await pool.execute(
     'UPDATE boxes SET name=?, description=?, image_url=?, is_active=? WHERE id=?',
     [name, description, imageUrl, isActive, id],

@@ -13,9 +13,10 @@ userRouter.get('/', asyncHandler(async (req, res) => {
 
 userRouter.patch('/:id/role', asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Invalid user id');
   const { role } = req.body;
   if (!['admin', 'moderator', 'user'].includes(role)) throw new HttpError(400, 'Invalid role');
-  if (id === req.user.id && role !== 'admin') throw new HttpError(400, 'Admin cannot demote self');
+  if (String(id) === String(req.user.id) && role !== 'admin') throw new HttpError(400, 'Admin cannot demote self');
   const [result] = await pool.execute('UPDATE users SET role = ? WHERE id = ?', [role, id]);
   if (!result.affectedRows) throw new HttpError(404, 'User not found');
   res.json({ id, role });

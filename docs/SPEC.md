@@ -81,7 +81,7 @@
 - `GET /api/boxes`, `POST /api/boxes`, `PATCH /api/boxes/:id`.
 
 ### Bookings
-- `POST /api/bookings` — создать запись (user; anti-race + anti-IDOR).
+- `POST /api/bookings` — создать запись (user; anti-race + anti-IDOR). Тело: `{boxId, serviceId, carInfo, startAt, notes?}` — клиент задаёт услугу и начало, `end_at` сервер вычисляет как `startAt + duration_min` услуги и хранит в записи.
 - `GET /api/bookings` — user видит свои; staff — с фильтрами (`dateFrom,dateTo,boxId,status,userId` по правам).
 - `GET /api/bookings/:id` — с проверкой прав.
 - `PATCH /api/bookings/:id/status` — смена статуса по state machine.

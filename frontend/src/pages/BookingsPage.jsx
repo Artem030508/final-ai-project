@@ -13,7 +13,7 @@ export function BookingsPage() {
   const [boxes, setBoxes] = useState([]);
   const [services, setServices] = useState([]);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({ boxId:'', serviceId:'', carInfo:'', startAt:'', endAt:'', notes:'' });
+  const [form, setForm] = useState({ boxId:'', serviceId:'', carInfo:'', startAt:'', notes:'' });
 
   async function load() {
     try {
@@ -25,9 +25,9 @@ export function BookingsPage() {
 
   async function create(e){ e.preventDefault(); setError('');
     try {
-      const payload = { ...form, boxId:Number(form.boxId), serviceId:Number(form.serviceId), startAt: form.startAt.includes('T') ? form.startAt.replace('T',' ') + ':00' : form.startAt, endAt: form.endAt.includes('T') ? form.endAt.replace('T',' ') + ':00' : form.endAt };
+      const payload = { ...form, boxId:Number(form.boxId), serviceId:Number(form.serviceId), startAt: form.startAt.includes('T') ? form.startAt.replace('T',' ') + ':00' : form.startAt };
       await api('/bookings', { method:'POST', body: JSON.stringify(payload) });
-      setForm({ boxId:'', serviceId:'', carInfo:'', startAt:'', endAt:'', notes:'' }); load();
+      setForm({ boxId:'', serviceId:'', carInfo:'', startAt:'', notes:'' }); load();
     } catch(e){ setError(e.message); }
   }
   async function setStatus(id, status){ setError(''); try { await api(`/bookings/${id}/status`, { method:'PATCH', body: JSON.stringify({ status }) }); load(); } catch(e){ setError(e.message); } }
@@ -39,10 +39,9 @@ export function BookingsPage() {
         <div><label>Услуга</label><select value={form.serviceId} onChange={e=>setForm(f=>({...f,serviceId:e.target.value}))}><option value="">Выберите</option>{services.map(s=><option key={s.id} value={s.id}>{s.name} ({s.price} ₽, {s.duration_min} мин)</option>)}</select></div>
         <div><label>Авто (марка/номер)</label><input value={form.carInfo} onChange={e=>setForm(f=>({...f,carInfo:e.target.value}))} /></div>
         <div><label>Начало</label><input type="datetime-local" value={form.startAt} onChange={e=>setForm(f=>({...f,startAt:e.target.value}))} /></div>
-        <div><label>Конец</label><input type="datetime-local" value={form.endAt} onChange={e=>setForm(f=>({...f,endAt:e.target.value}))} /></div>
         <div style={{alignSelf:'end'}}><button>Записаться</button></div>
       </form>
-      <p className="muted">Создание записи защищено на backend (транзакция + проверка пересечений, 409 при конфликте). IDOR-защита: пользователь видит только свои записи.</p>
+      <p className="muted">Конец рассчитывается автоматически на сервере: начало + длительность выбранной услуги. Создание записи защищено на backend (транзакция + проверка пересечений, 409 при конфликте). IDOR-защита: пользователь видит только свои записи.</p>
       {error && <p className="error">{error}</p>}
     </div>
     <div className="card"><h2>Записи</h2>

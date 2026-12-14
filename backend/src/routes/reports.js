@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { asyncHandler } from '../middleware/errors.js';
 import { authenticate, authorize } from '../middleware/auth.js';
+import { parseReportDates } from '../services/validators.js';
 
 export const reportRouter = Router();
 
@@ -9,7 +10,7 @@ reportRouter.use(authenticate, authorize('admin', 'moderator'));
 
 // SQL aggregation report (safe parameterized query). Date filters are in ON.
 reportRouter.get('/boxes-load', asyncHandler(async (req, res) => {
-  const { dateFrom = '1970-01-01', dateTo = '2999-01-01' } = req.query;
+  const { dateFrom, dateTo } = parseReportDates(req.query);
   const [rows] = await pool.execute(
     `SELECT b.id, b.name,
             COUNT(bk.id) AS total_bookings,
@@ -28,7 +29,7 @@ reportRouter.get('/boxes-load', asyncHandler(async (req, res) => {
 }));
 
 reportRouter.get('/boxes-load/export.csv', asyncHandler(async (req, res) => {
-  const { dateFrom = '1970-01-01', dateTo = '2999-01-01' } = req.query;
+  const { dateFrom, dateTo } = parseReportDates(req.query);
   const [rows] = await pool.execute(
     `SELECT b.id, b.name,
             COUNT(bk.id) AS total_bookings,
