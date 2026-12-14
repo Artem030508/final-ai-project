@@ -58,8 +58,20 @@ CREATE TABLE IF NOT EXISTS bookings (
   CHECK(end_at > start_at)
 );
 
+CREATE TABLE IF NOT EXISTS booking_status_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id INTEGER NOT NULL,
+  actor_user_id INTEGER NOT NULL,
+  old_status TEXT NOT NULL CHECK(old_status IN ('created','confirmed','in_progress','completed','cancelled')),
+  new_status TEXT NOT NULL CHECK(new_status IN ('created','confirmed','in_progress','completed','cancelled')),
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+  FOREIGN KEY(actor_user_id) REFERENCES users(id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_booking_box_start ON bookings(box_id, start_at);
 CREATE INDEX IF NOT EXISTS idx_booking_status_start ON bookings(status, start_at);
 CREATE INDEX IF NOT EXISTS idx_booking_user ON bookings(user_id);
 CREATE INDEX IF NOT EXISTS idx_refresh_user ON refresh_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_refresh_expires ON refresh_tokens(expires_at);
+CREATE INDEX IF NOT EXISTS idx_status_history_booking ON booking_status_history(booking_id, id);

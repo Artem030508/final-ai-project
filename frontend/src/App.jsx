@@ -5,6 +5,7 @@ import { LoginPage, RegisterPage } from './pages/AuthPages.jsx';
 import { BookingsPage } from './pages/BookingsPage.jsx';
 import { ReportsPage } from './pages/ReportsPage.jsx';
 import { AdminUsersPage } from './pages/AdminUsersPage.jsx';
+import { AdminStatusHistoryPage } from './pages/AdminStatusHistoryPage.jsx';
 import { AdminServicesPage, AdminBoxesPage } from './pages/AdminCatalogPage.jsx';
 
 function Protected({ children }) {
@@ -25,6 +26,7 @@ export function App() {
         {isStaff && <Link to="/catalog/services">Услуги</Link>}
         {isStaff && <Link to="/catalog/boxes">Боксы</Link>}
         {user.role === 'admin' && <Link to="/admin/users">Пользователи</Link>}
+        {user.role === 'admin' && <Link to="/admin/status-history">Журнал статусов</Link>}
         <span className="muted">{user.name} ({user.role})</span>
         <button className="secondary" onClick={logout}>Выйти</button>
       </> : <>
@@ -39,6 +41,7 @@ export function App() {
       <Route path="/catalog/services" element={<Protected>{isStaff ? <AdminServicesPage /> : <Navigate to="/" />}</Protected>} />
       <Route path="/catalog/boxes" element={<Protected>{isStaff ? <AdminBoxesPage /> : <Navigate to="/" />}</Protected>} />
       <Route path="/admin/users" element={<Protected>{user?.role === 'admin' ? <AdminUsersPage /> : <Navigate to="/" />}</Protected>} />
+      <Route path="/admin/status-history" element={<Protected>{user?.role === 'admin' ? <AdminStatusHistoryPage /> : <Navigate to="/" />}</Protected>} />
       <Route path="/" element={<Protected><BookingsPage /></Protected>} />
     </Routes>
   </div>;

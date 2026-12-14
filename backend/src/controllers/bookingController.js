@@ -90,13 +90,62 @@ export async function changeStatus(req, res) {
   const params = [id];
   let ownerScope = '';
   if (!isStaff) { ownerScope = ' AND user_id = ?'; params.push(req.user.id); }
-  const [rows] = await pool.execute(`SELECT id, status FROM bookings WHERE id = ?${ownerScope}`, params);
-  if (!rows.length) throw new HttpError(404, 'Booking not found');
 
-  const current = rows[0].status;
-  if (!canTransition(current, next)) {
-    throw new HttpError(409, `Invalid status transition: ${current} -> ${next}`, 'INVALID_TRANSITION');
+  // Status change + audit row are written in ONE transaction:
+  // either both are stored or neither is.
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.execute(`SELECT id, status FROM bookings WHERE id = ?${ownerScope}`, params);
+    if (!rows.length) throw new HttpError(404, 'Booking not found');
+
+    const current = rows[0].status;
+    if (!canTransition(current, next)) {
+      throw new HttpError(409, `Invalid status transition: ${current} -> ${next}`, 'INVALID_TRANSITION');
+    }
+    await conn.execute('UPDATE bookings SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [next, id]);
+    await conn.execute(
+      'INSERT INTO booking_status_history (booking_id, actor_user_id, old_status, new_status) VALUES (?, ?, ?, ?)',
+      [id, req.user.id, current, next],
+    );
+    await conn.commit();
+  } catch (err) {
+    try { await conn.rollback(); } catch {}
+    throw err;
+  } finally {
+    conn.release();
   }
-  await pool.execute('UPDATE bookings SET status = ? WHERE id = ?', [next, id]);
   res.json({ id: Number(id), status: next });
+}
+
+// Admin-only audit journal of booking status changes (who / when / what).
+export async function listStatusHistory(req, res) {
+  let limit = 100;
+  if (req.query.limit !== undefined) {
+    limit = Number(req.query.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new HttpError(400, 'limit must be an integer 1..500');
+  }
+  const params = [];
+  let where = '';
+  if (req.query.bookingId) {
+    where = 'WHERE h.booking_id = ?';
+    params.push(parseId(req.query.bookingId, 'bookingId'));
+  }
+  const [rows] = await pool.execute(
+    `SELECT h.id, h.booking_id, h.old_status, h.new_status, h.created_at,
+            actor.name AS actor_name, actor.email AS actor_email, actor.role AS actor_role,
+            b.car_info, b.start_at, bx.name AS box_name, s.name AS service_name,
+            owner.name AS owner_name
+     FROM booking_status_history h
+     JOIN users actor ON actor.id = h.actor_user_id
+     JOIN bookings b ON b.id = h.booking_id
+     JOIN boxes bx ON bx.id = b.box_id
+     JOIN services s ON s.id = b.service_id
+     JOIN users owner ON owner.id = b.user_id
+     ${where}
+     ORDER BY h.id DESC
+     LIMIT ?`,
+    [...params, limit],
+  );
+  res.json(rows);
 }

@@ -74,6 +74,19 @@ CREATE TABLE IF NOT EXISTS bookings (
   KEY idx_booking_status_start (status, start_at)
 );
 
+CREATE TABLE IF NOT EXISTS booking_status_history (
+  id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+  booking_id BIGINT UNSIGNED NOT NULL,
+  actor_user_id BIGINT UNSIGNED NOT NULL,
+  old_status ENUM('created','confirmed','in_progress','completed','cancelled') NOT NULL,
+  new_status ENUM('created','confirmed','in_progress','completed','cancelled') NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_history_booking FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+  CONSTRAINT fk_history_actor FOREIGN KEY (actor_user_id) REFERENCES users(id),
+  KEY idx_history_booking (booking_id, id),
+  KEY idx_history_created (created_at)
+);
+
 -- Example SQL report: box load for a period.
 -- Parameters: :date_from, :date_to
 -- SELECT b.id, b.name,

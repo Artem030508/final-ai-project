@@ -84,7 +84,8 @@
 - `POST /api/bookings` — создать запись (user; anti-race + anti-IDOR). Тело: `{boxId, serviceId, carInfo, startAt, notes?}` — клиент задаёт услугу и начало, `end_at` сервер вычисляет как `startAt + duration_min` услуги и хранит в записи.
 - `GET /api/bookings` — user видит свои; staff — с фильтрами (`dateFrom,dateTo,boxId,status,userId` по правам).
 - `GET /api/bookings/:id` — с проверкой прав.
-- `PATCH /api/bookings/:id/status` — смена статуса по state machine.
+- `PATCH /api/bookings/:id/status` — смена статуса по state machine. Новый статус и строка журнала `booking_status_history` (кто `actor_user_id`, когда `created_at`, запись `booking_id`, `old_status` → `new_status`) пишутся в одной транзакции.
+- `GET /api/bookings/status-history` — журнал смен статуса (только admin), свежие первыми; фильтр `?bookingId=`, лимит `?limit=`.
 - `PATCH /api/bookings/:id/cancel` — отмена (user — только свою и только допустимый статус).
 
 ### Reports (admin, moderator)
