@@ -17,6 +17,16 @@ if (fs.existsSync(schemaPath)) {
   try { db.exec(fs.readFileSync(schemaPath, 'utf8')); } catch {}
 }
 
+// Migration: boxes.image_url for existing SQLite databases + backfill placeholders.
+try {
+  const cols = db.prepare("PRAGMA table_info(boxes)").all();
+  if (!cols.some((c) => c.name === 'image_url')) {
+    db.exec('ALTER TABLE boxes ADD COLUMN image_url TEXT');
+  }
+  db.exec("UPDATE boxes SET image_url = 'https://picsum.photos/seed/box-' || id || '/800/500' WHERE image_url IS NULL OR image_url = ''");
+} catch {}
+
+
 export const pool = {
   async getConnection() {
     return {

@@ -97,7 +97,7 @@ node scripts/race-booking-check.mjs <boxId> <serviceId> <userId>
 ## API (реализовано в каркасе)
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/auth/me`
 - `GET/POST/PATCH /api/services`
-- `GET/POST/PATCH /api/boxes`
+- `GET /api/boxes?q=<часть названия>&isActive=1|0&page=1&limit=10` — поиск по названию, фильтр по активности, пагинация; ответ `{ data, total, page, limit, totalPages }`. У бокса есть `image_url` (картинка).
 - `GET/POST /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id/status`
 - `GET /api/reports/boxes-load`, `GET /api/reports/boxes-load/export.csv`
 - `GET /api/users`, `PATCH /api/users/:id/role` (admin)

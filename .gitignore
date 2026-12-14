@@ -3,10 +3,24 @@ node_modules/
 
 # Environment / secrets
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 backend/.env
 frontend/.env
+
+# Local databases (runtime state, may contain password hashes)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Test / cache / coverage
+coverage/
+.vite/
+*.tsbuildinfo
 
 # Build
 dist/

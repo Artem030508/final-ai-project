@@ -17,8 +17,8 @@ export function BookingsPage() {
 
   async function load() {
     try {
-      const [b, bx, sv] = await Promise.all([api('/bookings'), api('/boxes'), api('/services')]);
-      setRows(b); setBoxes(bx); setServices(sv);
+      const [b, bxRes, sv] = await Promise.all([api('/bookings'), api('/boxes?limit=100'), api('/services')]);
+      setRows(b); setBoxes(Array.isArray(bxRes) ? bxRes : (bxRes.data || [])); setServices(sv);
     } catch (e) { setError(e.message); }
   }
   useEffect(()=>{ load(); }, []);

@@ -43,10 +43,13 @@ CREATE TABLE IF NOT EXISTS boxes (
   id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(100) NOT NULL,
   description TEXT NULL,
+  image_url VARCHAR(500) NULL,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uk_boxes_name (name)
+  UNIQUE KEY uk_boxes_name (name),
+  KEY idx_boxes_name (name),
+  KEY idx_boxes_is_active (is_active)
 );
 
 CREATE TABLE IF NOT EXISTS bookings (
